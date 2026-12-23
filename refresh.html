@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Refresh-токены и выход</title>
+<style>
+:root {
+  --bg: #14161a; --panel: #1d2026; --line: #2c3038; --text: #e8e6e3; --muted: #9aa0a8;
+  --orange: #ff8a3d; --blue: #5aa9ff; --green: #5fd18b; --purple: #c38bff; --red: #ff5f6d;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 20px 16px 40px; }
+.wrap { max-width: 1040px; margin: 0 auto; }
+h1 { font-size: 22px; margin-bottom: 2px; }
+h1 span { color: var(--orange); }
+.sub { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+.row { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; margin-top: 12px; }
+@media (max-width: 760px) { .row { grid-template-columns: 1fr; } }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.box h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 10px; font-weight: 600; display: flex; justify-content: space-between; gap: 10px; }
+.step-no { color: var(--orange); font-weight: 700; }
+.part { color: var(--blue); text-transform: none; letter-spacing: 0; font-size: 14px; }
+.caption b { color: var(--orange); font-weight: 600; }
+code { font: 14px ui-monospace, Menlo, Consolas, monospace; background: rgba(255, 255, 255, .06); padding: 0 4px; border-radius: 4px; }
+pre { font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; }
+.code { font-size: 12.5px; }
+.code div { min-height: 1.6em; }
+.code .hl { background: rgba(255, 138, 61, .18); margin: 0 -6px; padding: 0 6px; border-radius: 4px; }
+.code .c { color: var(--muted); }
+.req { font: 600 14px ui-monospace, Menlo, Consolas, monospace; color: var(--purple); margin-bottom: 8px; }
+.req div { padding: 1px 0; }
+.sql div { padding: 1px 0; color: var(--blue); }
+.answer { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); font: 13.5px/1.6 ui-monospace, Menlo, Consolas, monospace; }
+.answer .k { color: var(--muted); }
+.answer .ok { color: var(--green); }
+.answer .bad { color: var(--red); }
+.tables { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
+table { border-collapse: collapse; font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+caption { text-align: left; color: var(--blue); font-weight: 600; padding-bottom: 4px; white-space: nowrap; }
+th, td { border: 1px solid var(--line); padding: 3px 9px; text-align: left; }
+th { color: var(--muted); font-weight: 600; }
+td.note { border: 0; color: var(--muted); font-family: system-ui, sans-serif; font-size: 13px; }
+tr.read td:not(.note) { background: rgba(255, 95, 109, .16); }
+tr.hit td:not(.note) { background: rgba(95, 209, 139, .22); }
+tr.page td:not(.note) { background: rgba(90, 169, 255, .2); }
+tr.gone td:not(.note) { text-decoration: line-through; opacity: .4; }
+tr.lost td:not(.note) { outline: 2px dashed var(--red); outline-offset: -2px; }
+tr.lost td.note { color: var(--red); font-weight: 600; }
+tr.hit td.note { color: var(--green); }
+.bars { width: 100%; display: grid; grid-template-columns: 130px 1fr 70px; gap: 8px 12px; align-items: center; font: 13.5px ui-monospace, Menlo, Consolas, monospace; max-width: 760px; }
+.bar { height: 22px; border-radius: 5px; color: #1a1208; font: 600 12px system-ui, sans-serif; display: flex; align-items: center; padding: 0 8px; white-space: nowrap; overflow: visible; }
+.bar.red { background: var(--red); }
+.bar.green { background: var(--green); }
+.legend { color: var(--muted); font-size: 13px; margin-top: 10px; }
+.empty { color: var(--muted); font-style: italic; }
+.nav { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+button { font: inherit; font-weight: 600; background: var(--orange); color: #1a1208; border: 0; border-radius: 8px; padding: 9px 18px; cursor: pointer; }
+button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+button:disabled { opacity: .35; cursor: default; }
+.dots { display: flex; gap: 5px; flex-wrap: wrap; margin-left: auto; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--line); cursor: pointer; }
+.dot.on { background: var(--orange); }
+.hint { color: var(--muted); font-size: 13px; margin-top: 10px; }
+.fade-in { animation: fade .45s ease both; }
+@keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.gates { margin: 4px 0 8px; }
+.tables { overflow-x: auto; }
+pre.code, .sql pre, .answer { overflow-wrap: anywhere; }
+.flow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.who { font: 600 13px ui-monospace, Menlo, Consolas, monospace; color: var(--purple); }
+.arr { color: var(--muted); }
+.gate { border: 1px solid var(--line); border-radius: 8px; padding: 3px 7px; font-size: 12px; display: flex; flex-direction: column; line-height: 1.3; }
+.gate b { font: 600 11.5px ui-monospace, Menlo, Consolas, monospace; }
+.gate span { color: var(--muted); min-height: 1.3em; }
+.gate.pass { border-color: var(--green); background: rgba(95, 209, 139, .12); }
+.gate.pass span { color: var(--green); }
+.gate.stop { border-color: var(--red); background: rgba(255, 95, 109, .14); }
+.gate.stop span { color: var(--red); font-weight: 700; }
+.gate.idle { opacity: .35; }
+.gate.skip { opacity: .35; border-style: dashed; }
+td.y { color: var(--green); font-weight: 600; }
+td.n { color: var(--red); font-weight: 600; }
+.clock { color: var(--orange); text-transform: none; letter-spacing: 0; font: 600 13px ui-monospace, Menlo, Consolas, monospace; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1><span>Refresh-токены</span> и выход</h1>
+  <p class="sub">Lab 27. Слева код, справа запрос и ответ. Снизу: какие токены сейчас у клиента и что лежит в таблице refresh_tokens.</p>
+
+  <div class="row">
+    <div class="box">
+      <h2>Код</h2>
+      <pre class="code" id="code"></pre>
+    </div>
+    <div class="box">
+      <h2>Запрос <span class="clock" id="clock"></span></h2>
+      <div class="req" id="req"></div>
+      <div class="sql" id="sql"></div>
+      <div class="answer" id="answer"></div>
+    </div>
+  </div>
+
+  <div class="box" style="margin-top:12px">
+    <h2><span>Шаг <span class="step-no" id="no"></span></span><span class="part" id="part"></span></h2>
+    <p class="caption" id="cap"></p>
+  </div>
+
+  <div class="box" style="margin-top:12px">
+    <h2>У клиента и в базе</h2>
+    <div class="tables" id="db"></div>
+    <p class="legend" id="legend"></p>
+  </div>
+
+  <div class="nav">
+    <button class="ghost" id="prev">Назад</button>
+    <button id="next">Дальше</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="hint">Стрелки ← и → на клавиатуре тоже работают.</p>
+</div>
+
+<script>
+const C = '<span class="c">';
+const CODE_PAIR = [
+  "def new_pair(session, user: User) -> Token:",
+  "    jti = uuid4().hex",
+  "    session.add(RefreshToken(jti=jti, user_id=user.id))",
+  "    session.commit()",
+  "    return Token(",
+  "        access_token=create_access_token(user.name),",
+  "        refresh_token=create_refresh_token(user.name, jti),",
+  '        token_type="bearer",',
+  "    )",
+];
+const CODE_CREATE = [
+  "def create_access_token(sub, minutes=None) -> str:",
+  "    exp = now + timedelta(minutes=settings.access_token_minutes)",
+  '    payload = {"sub": sub, "type": "access", "exp": exp}',
+  "",
+  "def create_refresh_token(sub, jti) -> str:",
+  "    exp = now + timedelta(days=settings.refresh_token_days)",
+  '    payload = {"sub": sub, "type": "refresh", "jti": jti, "exp": exp}',
+];
+const CODE_READ = [
+  "def read_token(token: str, kind: str) -> dict:",
+  "    payload = jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM])",
+  '    if payload.get("type") != kind:',
+  '        raise jwt.InvalidTokenError(f"not an {kind} token")',
+  "    return payload",
+  "",
+  "def read_access_token(token: str) -> dict:",
+  '    return read_token(token, "access")      ' + C + "# deps.py зовёт эту</span>",
+];
+const CODE_REFRESH = [
+  '@router.post("/refresh", response_model=Token)',
+  "def refresh(payload: RefreshIn, session: SessionDep):",
+  "    stored = find_refresh_token(session, payload.refresh_token)",
+  "    if stored.used:",
+  "        for token in session.scalars(select(RefreshToken)",
+  "                .where(RefreshToken.user_id == stored.user_id)):",
+  "            token.used = True",
+  "        session.commit()",
+  '        raise HTTPException(401, "Refresh token reused, log in again")',
+  "    stored.used = True",
+  "    return new_pair(session, session.get(User, stored.user_id))",
+];
+const CODE_LOGOUT = [
+  '@router.post("/logout", status_code=204)',
+  "def logout(payload: RefreshIn, session: SessionDep) -> None:",
+  "    stored = find_refresh_token(session, payload.refresh_token)",
+  "    stored.used = True",
+  "    session.commit()",
+];
+const CODE_ONE = [
+  `${C}# lab 15: один токен на всё</span>`,
+  "access_token_minutes: int = 30",
+  "",
+  `${C}# сервер проверяет только подпись и exp.</span>`,
+  `${C}# Украденный токен работает до exp, и закрыть его нельзя.</span>`,
+];
+
+// wallet: tokens the client holds [name, kind, note, cls]; rows: [jti, user, used, cls, note]
+function wallet(list, caption = "у клиента") {
+  const body = list.map(([n, k, note, cls = ""]) =>
+    `<tr class="${cls}"><td>${n}</td><td>${k}</td><td class="note">${note || ""}</td></tr>`).join("");
+  return `<table><caption>${caption}</caption><tr><th>токен</th><th>тип, срок</th><th class="note" style="border:0"></th></tr>${body}</table>`;
+}
+function rt(rows) {
+  const body = rows.map(([j, u, used, cls = "", note = ""]) =>
+    `<tr class="${cls}"><td>${j}</td><td>${u}</td><td>${used}</td><td class="note">${note}</td></tr>`).join("");
+  return `<table><caption>refresh_tokens</caption><tr><th>jti</th><th>user_id</th><th>used</th><th class="note" style="border:0"></th></tr>${body || '<tr><td colspan="3" class="empty">пусто</td></tr>'}</table>`;
+}
+const A1 = ["A1", "access, до 10:15"], R1 = ["R1", "refresh a1, 7 дней"];
+const A2 = ["A2", "access, до 10:31"], R2 = ["R2", "refresh b2, 7 дней"];
+const A3 = ["A3", "access, до 10:47"], R3 = ["R3", "refresh c3, 7 дней"];
+
+const ans = (label, txt, ok = true) =>
+  `<span class="k">${label}</span> <span class="${ok ? "ok" : "bad"}">${txt}</span>`;
+
+const SUMMARY = `<table><caption>два токена</caption>
+<tr><th></th><th>access</th><th>refresh</th></tr>
+<tr><td>живёт</td><td>15 минут</td><td>7 дней</td></tr>
+<tr><td>куда идёт</td><td>каждый запрос, Authorization</td><td>только /auth/refresh и /auth/logout</td></tr>
+<tr><td>в базе</td><td>нет</td><td>строка с jti</td></tr>
+<tr><td>можно закрыть</td><td class="n">нет, ждать exp</td><td class="y">да, used = 1</td></tr>
+<tr><td>работает</td><td>сколько угодно раз до exp</td><td>один раз</td></tr>
+</table>`;
+
+const STEPS = [
+  { part: "Часть 1. Два токена", time: "", code: CODE_ONE, hl: [1, 3, 4], req: [], db: wallet([["T", "access, 30 минут", "украли: работает 30 минут"]]),
+    cap: "Сейчас у вас один токен. Короткий токен заставляет входить с паролем каждые 15 минут. Длинный опасен: сервер проверяет только подпись, поэтому украденный токен на неделю работает неделю, и закрыть его нельзя. Нужны <b>оба</b> свойства сразу." },
+  { part: "Часть 1. Два токена", time: "10:00", code: CODE_PAIR, hl: [1, 2, 3, 5, 6], req: ["POST /auth/token", "username=aida&password=..."],
+    sql: ["INSERT INTO refresh_tokens (jti, user_id, used)\nVALUES ('a1', 2, 0)"],
+    answer: ans("ответ:", '{"access_token": A1, "refresh_token": R1}'),
+    db: wallet([[...A1, "", "hit"], [...R1, "", "hit"]]) + rt([["a1", 2, 0, "hit", "новый"]]),
+    cap: "Вход даёт <b>пару</b>. Access живёт 15 минут, им подписан каждый запрос. Refresh живёт 7 дней и нужен только для одного: получить новую пару. Внутри refresh лежит номер <code>jti</code>, а в таблице строка с тем же номером. Сам токен в базе не хранится." },
+  { part: "Часть 1. Два токена", time: "10:00", code: CODE_CREATE, hl: [2, 6], req: ["jwt.decode(R1, options={\"verify_signature\": False})"],
+    answer: ans("A1:", '{"sub": "aida", "type": "access", "exp": ...}') + "<br>" + ans("R1:", '{"sub": "aida", "type": "refresh", "jti": "a1", "exp": ...}'),
+    db: wallet([A1, R1]) + rt([["a1", 2, 0]]),
+    cap: "Так выглядит содержимое. Его прочитал бы кто угодно <b>без ключа</b>: JWT подписан, но не зашифрован. Подделать нельзя, прочитать можно. Поэтому в токен не кладут пароль и личные данные. Новое поле здесь <code>type</code>." },
+  { part: "Часть 1. Два токена", time: "10:05", code: CODE_READ, hl: [6, 7], req: ["GET /users/me", "Authorization: Bearer A1"],
+    answer: ans("ответ:", '200 {"name": "aida", ...}'), db: wallet([[...A1, "ушёл в запросе", "page"], R1]) + rt([["a1", 2, 0]]),
+    cap: "Обычный запрос идёт с access-токеном. Таблицу <code>refresh_tokens</code> никто не трогает: проверка access-токена, как и раньше, это подпись и <code>exp</code>. Поэтому access не хранят в базе: иначе каждый запрос делал бы лишний SELECT." },
+  { part: "Часть 1. Два токена", time: "10:06", code: CODE_READ, hl: [2, 3], req: ["GET /users/me", "Authorization: Bearer R1"],
+    answer: ans("ответ:", "401 Invalid or expired token", false), db: wallet([A1, [...R1, "ушёл не туда", "lost"]]) + rt([["a1", 2, 0]]),
+    cap: "Подпись у R1 настоящая, тем же ключом. Без проверки <code>type</code> refresh-токен на 7 дней подошёл бы к любому маршруту, и весь смысл короткого access пропал бы. <code>read_access_token</code> видит <code>\"type\": \"refresh\"</code> и говорит 401." },
+
+  { part: "Часть 2. Обновление", time: "10:16", code: CODE_READ, hl: [1], req: ["GET /users/me", "Authorization: Bearer A1"],
+    answer: ans("ответ:", "401 Invalid or expired token", false), db: wallet([[...A1, "истёк в 10:15", "gone"], R1]) + rt([["a1", 2, 0]]),
+    cap: "Прошло 16 минут. A1 истёк, <code>jwt.decode</code> бросает ошибку, ответ 401. Пароль не нужен: у клиента есть R1." },
+  { part: "Часть 2. Обновление", time: "10:16", code: CODE_REFRESH, hl: [2, 9, 10], req: ["POST /auth/refresh", '{"refresh_token": R1}'],
+    sql: ["UPDATE refresh_tokens SET used = 1 WHERE jti = 'a1'", "INSERT INTO refresh_tokens VALUES ('b2', 2, 0)"],
+    answer: ans("ответ:", '{"access_token": A2, "refresh_token": R2}'),
+    db: wallet([[...A2, "", "hit"], [...R2, "", "hit"], [...R1, "больше не нужен", "gone"]]) + rt([["a1", 2, 1, "read", "использован"], ["b2", 2, 0, "hit", "новый"]]),
+    cap: "Клиент сам шлёт R1 в <code>/auth/refresh</code>. Сервер находит строку a1, ставит <code>used = 1</code> и выдаёт <b>новую пару</b>. Это ротация: каждый refresh-токен работает один раз. Пользователь ничего не заметил, приложение сделало это за него." },
+
+  { part: "Часть 3. Украденный токен", time: "10:20", code: CODE_REFRESH, hl: [3, 4, 5, 6, 7, 8], req: ["POST /auth/refresh   (вор)", '{"refresh_token": R1}'],
+    sql: ["UPDATE refresh_tokens SET used = 1 WHERE user_id = 2"],
+    answer: ans("ответ:", "401 Refresh token reused, log in again", false),
+    db: wallet([A2, [...R2, "тоже закрыт", "lost"]], "у aida") + wallet([["R1", "refresh a1", "скопирован в 10:00", "lost"]], "у вора") +
+        rt([["a1", 2, 1, "read"], ["b2", 2, 1, "lost", "закрыт"]]),
+    cap: "В 10:00 вор скопировал R1, например из чужого браузера. Он шлёт его сейчас. Строка a1 уже <code>used</code>. Значит, у токена <b>две копии</b>. Сервер не знает, кто из двоих вор, поэтому закрывает <b>все</b> refresh-токены aida, и R2 тоже." },
+  { part: "Часть 3. Украденный токен", time: "10:32", code: CODE_REFRESH, hl: [3, 8], req: ["POST /auth/refresh   (aida)", '{"refresh_token": R2}', "POST /auth/token   username=aida&password=..."],
+    sql: ["INSERT INTO refresh_tokens VALUES ('c3', 2, 0)"],
+    answer: ans("R2:", "401 Refresh token reused", false) + "<br>" + ans("вход с паролем:", "200, пара A3 + R3"),
+    db: wallet([[...A3, "", "hit"], [...R3, "", "hit"]], "у aida") + wallet([["R1", "refresh a1", "не работает", "gone"]], "у вора") +
+        rt([["a1", 2, 1], ["b2", 2, 1], ["c3", 2, 0, "hit", "новый"]]),
+    cap: "У aida A2 истёк, а R2 закрыт: приложение просит войти заново. aida знает пароль и получает новую пару. Вор пароля не знает, у него остался мёртвый R1. Если бы вор успел первым, всё вышло бы так же: второй, кто пришёл с R1, закрывает всё." },
+
+  { part: "Часть 4. Выход", time: "10:40", code: CODE_LOGOUT, hl: [2, 3, 4], req: ["POST /auth/logout", '{"refresh_token": R3}'],
+    sql: ["UPDATE refresh_tokens SET used = 1 WHERE jti = 'c3'"],
+    answer: ans("ответ:", "204 No Content"), db: wallet([A3, [...R3, "закрыт", "gone"]], "у aida") + rt([["a1", 2, 1], ["b2", 2, 1], ["c3", 2, 1, "read", "закрыт выходом"]]),
+    cap: "Выход это одна строка: <code>used = True</code>. Таблица из RUP «отозванные токены» здесь и есть <code>refresh_tokens</code>: всё, где <code>used = 1</code>, отозвано. Повторный <code>/auth/refresh</code> с R3 даст 401." },
+  { part: "Часть 4. Выход", time: "10:41", code: CODE_READ, hl: [1], req: ["GET /users/me", "Authorization: Bearer A3"],
+    answer: ans("ответ:", "200: A3 работает до 10:47"), db: wallet([[...A3, "живёт до exp", "lost"], [...R3, "закрыт", "gone"]], "у aida") + rt([["c3", 2, 1]]),
+    cap: "А вот A3 после выхода ещё работает. Сервер не хранит access-токены и не может их закрыть: он проверяет только подпись и <code>exp</code>. Поэтому access живёт 15 минут. Это самое долгое, что может прожить украденный access-токен. Клиент при выходе просто стирает A3 у себя." },
+  { part: "Итог", time: "", code: CODE_REFRESH, hl: [], req: [], db: SUMMARY,
+    cap: "Два токена, у каждого своя работа. Короткий нельзя закрыть, но он скоро умрёт сам. Длинный живёт долго, но лежит в базе, и сервер может закрыть его в любой момент. Теперь откройте <code>README.md</code> и сделайте это в своём API." },
+];
+
+let i = 0;
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+function draw() {
+  const s = STEPS[i];
+  $("no").textContent = `${i + 1} из ${STEPS.length}`;
+  $("part").textContent = s.part;
+  $("clock").textContent = s.time ? "время " + s.time : "";
+  $("cap").innerHTML = s.cap;
+  $("code").innerHTML = s.code.map((line, k) => `<div class="${s.hl.includes(k) ? "hl" : ""}">${line}</div>`).join("");
+  $("req").innerHTML = s.req.length ? s.req.map(r => `<div>${esc(r)}</div>`).join("") : '<span class="empty">запроса нет</span>';
+  $("sql").innerHTML = (s.sql || []).map(q => `<div><pre>${esc(q)}</pre></div>`).join("");
+  $("answer").innerHTML = s.answer || "";
+  $("answer").style.display = s.answer ? "" : "none";
+  $("db").innerHTML = s.db;
+  $("legend").textContent = s.legend || "";
+  for (const id of ["sql", "answer", "db", "cap"]) { const e = $(id); e.classList.remove("fade-in"); void e.offsetWidth; e.classList.add("fade-in"); }
+  $("prev").disabled = i === 0;
+  $("next").disabled = i === STEPS.length - 1;
+  [...$("dots").children].forEach((d, k) => d.classList.toggle("on", k === i));
+}
+
+STEPS.forEach((_, k) => { const d = document.createElement("span"); d.className = "dot"; d.onclick = () => { i = k; draw(); }; $("dots").appendChild(d); });
+$("prev").onclick = () => { if (i > 0) { i--; draw(); } };
+$("next").onclick = () => { if (i < STEPS.length - 1) { i++; draw(); } };
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowRight") $("next").click();
+  if (e.key === "ArrowLeft") $("prev").click();
+});
+draw();
+</script>
+</body>
+</html>
