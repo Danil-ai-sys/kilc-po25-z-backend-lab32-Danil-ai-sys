@@ -1,0 +1,11 @@
+Count,Message,Traceback,Nodes
+8,'access_token',"  File ""/usr/local/python/3.14.2/lib/python3.14/site-packages/locust/user/users.py"", line 173, in run
+    self.on_start()
+    ~~~~~~~~~~~~~^^
+  File ""/workspaces/kilc-po25-z-backend-lab32-Danil-ai-sys/locustfile.py"", line 64, in on_start
+    self.name, _ = sign_up(self.client)
+                   ~~~~~~~^^^^^^^^^^^^^
+  File ""/workspaces/kilc-po25-z-backend-lab32-Danil-ai-sys/locustfile.py"", line 22, in sign_up
+    return name, r.json()[""access_token""]
+                 ~~~~~~~~^^^^^^^^^^^^^^^^
+",local
