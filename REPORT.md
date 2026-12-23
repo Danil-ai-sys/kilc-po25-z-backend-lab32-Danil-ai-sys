@@ -5,7 +5,7 @@
 
 ## PR
 
-- My `load` PR:
+- My `load` PR: https://github.com/Danil-ai-sys/kilc-po25-z-backend-lab32-Danil-ai-sys/pull/1
 
 ## My computer
 
