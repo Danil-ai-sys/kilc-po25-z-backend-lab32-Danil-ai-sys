@@ -16,232 +16,154 @@ pytest
 
 Docs: `/docs`. API addresses start with `/api/v1`; the old ones without the prefix still work. Logs are JSON lines, each with a `request_id` (level: `LOG_LEVEL`).
 
-<!-- lab 31 instructions below -->
+<!-- lab 32 instructions below -->
 
 ---
 
-# Lab 31: API documentation and logs
+# Lab 32: Load testing with Locust
 
-Homework. Deadline: **Fri 11.12, 23:59** (labs 32 and 33 too). Start from your lab 29 code.
+Homework. Deadline: **Fri 11.12, 23:59**. Do lab 31 first: this lab calls `/api/v1` and reads the JSON logs.
 
-Someone who has never seen your code opens `/docs` and understands the API: what it is for, what to send, what errors come back. And when something breaks on the server, the log says what happened and which request it was.
+Your tests say the API is correct for one user. Now 50 and 200 people use it at once. How fast does it answer, and what breaks first? Locust plays those people: each one is a small Python class that clicks through your API.
 
-## 0. Bring your lab 29 code here (5 min)
+You do 4 runs. Each one writes its numbers to `results/`, and you commit them.
+
+| Run | Users | Server | Command ends with |
+|---|---|---|---|
+| A | `Visitor`, 50 | 1 process | `--csv results/a` |
+| B | `Forgetful`, 50 | 1 process | `--csv results/b` |
+| C | `Forgetful`, 200 | 1 process | `--csv results/c` |
+| D | `Forgetful`, 200 | 4 processes | `--csv results/d` |
+
+## 0. Bring your lab 31 code here (5 min)
 
 - [ ] Clone this repository.
-- [ ] Copy from your lab 29 folder: `app/`, `docs/`, `migrations/`, `alembic.ini`, `service.py`, `ARCHITECTURE.md`, `requirements.txt`, `pytest.ini`, `.env.example`, `.env`.
+- [ ] Copy from your lab 31 folder: `app/`, `docs/`, `migrations/`, `alembic.ini`, `service.py`, `ARCHITECTURE.md`, `requirements.txt`, `pytest.ini`, `.env.example`, `.env`.
 - [ ] Do not copy `tests/`, `bench.py`, `conftest.py`, `make_admin.py`, `.gitignore`, `uploads/`, `.git`, `.venv` or `.db` files.
-- [ ] Copy the top part of your lab 29 README over the first 3 lines of this one.
-- [ ] `git add .`, `git commit -m "Lab 29 code"`, `git push`. Then `git switch -c docs-logs`.
+- [ ] Copy the top part of your lab 31 README over the first 3 lines of this one.
+- [ ] `pip install locust`. Do **not** add it to `requirements.txt`: the server does not need it, only your computer does.
+- [ ] `git add .`, `git commit -m "Lab 31 code"`, `git push`. Then `git switch -c load`.
 
-The examples below are for the auction. Use your own words: your service, your items, your actions.
+## Part A. The normal user (20 min)
 
-## Part A. Say what the API is (20 min)
-
-- [ ] In `app/main.py`, give the app a version, a description and tags:
+- [ ] Make `locustfile.py` next to `service.py`:
 
 ```python
-DESCRIPTION = """
-Live auction: users open lots, others bid, and everyone watching a lot sees new bids at once.
+"""Load test for the API.
 
-**How to start:** `POST /api/v1/users` to sign up, then the **Authorize** button (or `POST /api/v1/auth/token`).
-Access tokens live 15 minutes; get a new pair with `POST /api/v1/auth/refresh`.
-
-Live bids: WebSocket `/api/v1/ws/lots/{lot_id}?token=<access token>`.
+Start the server in one terminal (no --reload):   uvicorn app.main:app --port 8000
+Then in another:  locust -f locustfile.py Visitor --headless -u 50 -r 10 -t 60s --host http://127.0.0.1:8000 --csv results/a
 """
+import uuid
 
-TAGS = [
-    {"name": "users", "description": "Sign up, your profile, password, avatar and notifications. Admins see all users."},
-    {"name": "auth", "description": "Log in, get a new token pair, log out."},
-    {"name": "lots", "description": "Lots for sale and the bids on them. Only the owner may change a lot."},
-    {"name": "health", "description": "Is the server alive?"},
-]
+from locust import HttpUser, between, task
 
-app = FastAPI(title=settings.app_name, version="1.0.0", description=DESCRIPTION, openapi_tags=TAGS)
-```
+import service
 
-Give `/health` the tag too: `@app.get("/health", tags=["health"])`.
-
-- [ ] Write a docstring for **every** route. FastAPI shows it in `/docs` under the route:
-
-```python
-@router.get("/{lot_id}", response_model=LotOut)
-def get_lot(lot_id: int, session: SessionDep):
-    """One lot."""
-    ...
-
-
-@router.patch("/{lot_id}", response_model=LotOut)
-def change_lot(lot_id: int, payload: LotPatch, session: SessionDep, user: CurrentUser):
-    """Change the title or the start price. Owner only; send only the fields that change."""
-    ...
-```
-
-- [ ] `pytest tests/test_14_docs_logs.py -k "version or tags or every_route"`: 3 passed. The third test lists every route that still has no docstring.
-
-> **Что писать в docstring.** Одно-два предложения для человека, который будет вызывать маршрут: что он делает и кому можно. Не «функция получает лот из базы», а «Один лот». Как он устроен внутри, клиенту неважно.
-
-## Part B. Examples and errors (20 min)
-
-- [ ] In `app/schemas.py`, give the bodies an example. Swagger puts it into «Try it out», so nobody has to guess the fields:
-
-```python
-class UserIn(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",                             # a body with "role" gets 422
-        json_schema_extra={"examples": [{"name": "aida", "password": "kilc-2026-pass", "display_name": "Aida"}]},
-    )
-    ...
-
-
-class LotIn(BaseModel):
-    model_config = ConfigDict(json_schema_extra={"examples": [{"title": "Old bike", "start_price": 5000}]})
-    ...
-
-
-class BidIn(BaseModel):
-    model_config = ConfigDict(json_schema_extra={"examples": [{"amount": 6000}]})
-    ...
-```
-
-The example for your item must have the same fields as `NEW_ITEM` in `service.py`.
-
-- [ ] List the errors each route can give, with `responses=`. 422 and 200 are there by themselves; the rest you add:
-
-```python
-@router.get("/{lot_id}", response_model=LotOut, responses={404: {"description": "No lot with this id"}})
-
-@router.patch(
-    "/{lot_id}", response_model=LotOut,
-    responses={403: {"description": "Not your lot"}, 404: {"description": "No lot with this id"}},
-)
-```
-
-At least: 404 on get, patch and delete of an item; 403 on patch and delete; 409 on `POST /users`; 401 and 429 on `POST /auth/token`. More is better: 413 and 415 on the avatar, 403 on admin routes.
-
-- [ ] `?offset=` was replaced by `?after=` in lab 25. Mark it old: `offset: Annotated[int, Query(ge=0, deprecated=True)] = 0`. Swagger crosses it out.
-
-- [ ] `pytest tests/test_14_docs_logs.py -k "example or described"`: 8 passed (after part C; the tests look for `/api/v1` addresses)
-
-## Part C. /api/v1 (15 min)
-
-One day you will change the API in a way that breaks old clients: rename a field, remove a route. Then the new version lives at `/api/v2`, and `/api/v1` keeps working for the apps nobody has updated yet. For that, the version has to be in the address from the start.
-
-- [ ] In `app/main.py`, replace the four `include_router` lines:
-
-```python
 API = "/api/v1"
+ITEMS = f"{API}/{service.ITEMS}"
+PASSWORD = "load-test-2026"
 
-for router in (users.router, auth.router, lots.router, ws.router):
-    app.include_router(router, prefix=API)
-    app.include_router(router, include_in_schema=False)      # old addresses keep working for old clients
+
+def sign_up(client) -> tuple[str, str]:
+    """A new user. Gives the name and an access token."""
+    name = "load" + uuid.uuid4().hex[:8]
+    client.post(f"{API}/users", json={"name": name, "password": PASSWORD})
+    r = client.post(f"{API}/auth/token", data={"username": name, "password": PASSWORD})
+    return name, r.json()["access_token"]
+
+
+class Visitor(HttpUser):
+    """A normal client: logs in once, keeps the token, mostly reads, sometimes makes an action."""
+
+    wait_time = between(1, 3)
+
+    def on_start(self):
+        self.name, token = sign_up(self.client)
+        self.client.headers["Authorization"] = f"Bearer {token}"
+        self.item_id = self.client.post(ITEMS, json=service.NEW_ITEM).json()["id"]
+
+    @task(5)
+    def list_items(self):
+        self.client.get(ITEMS, params={"limit": 20})
+
+    @task(3)
+    def one_item(self):
+        self.client.get(f"{ITEMS}/{self.item_id}", name=f"{ITEMS}/[id]")
+
+    @task(2)
+    def actions(self):
+        self.client.get(f"{ITEMS}/{self.item_id}/{service.ACTIONS}", name=f"{ITEMS}/[id]/{service.ACTIONS}")
+
+    @task(1)
+    def make_action(self):
+        self.client.post(
+            f"{ITEMS}/{self.item_id}/{service.ACTIONS}", json=service.NEW_ACTION, name=f"{ITEMS}/[id]/{service.ACTIONS}"
+        )
+
+    @task(1)
+    def me(self):
+        self.client.get(f"{API}/users/me")
 ```
 
-- [ ] In `app/deps.py`: `OAuth2PasswordBearer(tokenUrl="api/v1/auth/token")`, or the Authorize button calls the old address.
+- [ ] Terminal 1: `uvicorn app.main:app --port 8000`. Not `fastapi dev`: its reloader watches files and makes the numbers worse.
+- [ ] Terminal 2: run A (the command from the top of the file). It takes 60 s and prints a table at the end.
+- [ ] Write the numbers of the **Aggregated** row into `REPORT.md`: requests per second, 50 % (median), 95 %, failures.
 
-- [ ] `pytest tests/test_14_docs_logs.py -k "v1 or old_addresses or Authorize or example or described"`: 12 passed
-
-> **Почему старые адреса остались.** Ваш Bruno, тесты прошлых лаб и чужие клиенты ходят на `/lots`. Если их убрать, всё это сломается в один день. Правило: новое добавляем рядом, старое помечаем и убираем потом, когда им никто не пользуется. `include_in_schema=False` прячет старые адреса из `/docs`, но они работают.
-
-## Part D. Logs (30 min)
-
-- [ ] In `app/config.py`: `log_level: str = "INFO"`, and `LOG_LEVEL=INFO` in `.env.example`.
-
-- [ ] Make a new file `app/logs.py`:
-
-```python
-"""Logs as JSON lines: one line per event, each with the id of its request."""
-import json
-import logging
-from contextvars import ContextVar
-
-request_id: ContextVar[str] = ContextVar("request_id", default="-")
-log = logging.getLogger("app")
-
-
-class AddRequestId(logging.Filter):
-    """Writes the id of the current request into every record."""
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        record.request_id = request_id.get()
-        return True
-
-
-class JsonFormatter(logging.Formatter):
-    def format(self, record: logging.LogRecord) -> str:
-        data = {
-            "time": self.formatTime(record, "%Y-%m-%dT%H:%M:%S"),
-            "level": record.levelname,
-            "message": record.getMessage(),
-            "request_id": getattr(record, "request_id", "-"),
-        }
-        if record.exc_info:
-            data["error"] = self.formatException(record.exc_info)
-        return json.dumps(data, ensure_ascii=False)
-
-
-def setup_logging(level: str) -> None:
-    handler = logging.StreamHandler()
-    handler.setFormatter(JsonFormatter())
-    log.handlers = [handler]
-    log.filters = [AddRequestId()]
-    log.setLevel(level)
-```
-
-- [ ] In `app/main.py`, turn it on before `app = FastAPI(...)`, and add a middleware after it. A middleware runs around every request:
-
-```python
-import time
-from uuid import uuid4
-
-from app.logs import log, request_id, setup_logging
-
-setup_logging(settings.log_level)
-
-...
-
-@app.middleware("http")
-async def log_requests(request: Request, call_next):
-    rid = request.headers.get("X-Request-ID", "")
-    if not rid or len(rid) > 64:
-        rid = uuid4().hex
-    request_id.set(rid)
-    start = time.perf_counter()
-    try:
-        response = await call_next(request)
-    except Exception:
-        log.exception("unhandled error in %s %s", request.method, request.url.path)
-        response = JSONResponse(status_code=500, content={"detail": "Internal server error", "request_id": rid})
-    ms = round((time.perf_counter() - start) * 1000)
-    log.info("%s %s %s %d ms", request.method, request.url.path, response.status_code, ms)
-    response.headers["X-Request-ID"] = rid
-    return response
-```
-
-- [ ] In `app/routers/auth.py`, a failed login is a warning. The name only:
-
-```python
-        log.warning("failed login for %s", form.username)        # the name, never the password
-```
-
-- [ ] `pytest tests/test_14_docs_logs.py`: 22 passed
-- [ ] `pytest`: everything passes
-
-> **Что такое request_id.** Сервер обслуживает сотни запросов одновременно, и их строки в логе перемешаны. У всех строк одного запроса одинаковый `request_id`, поэтому их легко найти. Пользователь, получивший 500, присылает вам свой `request_id`, и вы находите в логе ошибку с полным traceback.
+> **Как читать таблицу.** `50%` (медиана): половина запросов была быстрее этого числа. `95%`: 95 запросов из 100 были быстрее, а 5 медленнее. Среднее врёт: один запрос на 30 секунд портит среднее, но медиану почти не трогает. Поэтому смотрят на 50 % и 95 %.
 >
-> **Зачем JSON.** Строку `{"level": "WARNING", "message": ...}` читает и человек, и программа. Render, Grafana и другие сервисы умеют искать по полям: все `ERROR` за час, все строки одного запроса.
+> **Зачем `name=`.** Без него каждый лот попадёт в таблицу отдельной строкой: `/lots/1`, `/lots/2`... С `name` все они одна строка `/lots/[id]`.
 >
-> **Чего нет в логе.** Паролей, токенов, содержимого `.env`. Лог читают многие, иногда хранят годами. Тест `test_tokens_are_not_logged` это проверяет.
+> **Зачем `wait_time`.** Живой человек не кликает 1000 раз в секунду. `between(1, 3)` значит: после каждого действия пауза от 1 до 3 секунд.
 
-## Try it (10 min)
+## Part B. The bad client (15 min)
 
-- [ ] `fastapi dev app/main.py` and open `/docs`. Read it as if it were someone else's API: is it clear?
-- [ ] Watch the terminal while you click in `/docs`: one JSON line per request.
-- [ ] Log in with a wrong password and find the `WARNING` line.
-- [ ] Your API is on Render? Push this lab to the branch Render deploys, open **Logs** in the Render dashboard, and find your requests there.
+Some apps log in again before every request instead of keeping the token.
+
+- [ ] Add a second class at the end of `locustfile.py`:
+
+```python
+class Forgetful(HttpUser):
+    """A bad client: logs in again before every request instead of keeping the token."""
+
+    wait_time = between(1, 3)
+
+    def on_start(self):
+        self.name, _ = sign_up(self.client)
+
+    @task
+    def login_then_read(self):
+        r = self.client.post(f"{API}/auth/token", data={"username": self.name, "password": PASSWORD})
+        self.client.get(f"{API}/users/me", headers={"Authorization": f"Bearer {r.json()['access_token']}"})
+```
+
+- [ ] Run B: the same command, but `Forgetful` instead of `Visitor` and `--csv results/b`.
+- [ ] Compare `/auth/token` with `/users/me` in the table. Which one is slower, and how many times?
+
+> **Почему вход такой медленный.** Argon2 специально считает долго и берёт много памяти: так перебирать пароли дорого. Один вход в секунду для человека незаметен. Сотня входов в секунду для сервера уже тяжёлая работа.
+
+## Part C. Find what breaks (20 min)
+
+- [ ] Restart the server so it starts clean. Run C: `Forgetful`, `-u 200 -r 20`, `--csv results/c`.
+- [ ] Watch terminal 1. Do `ERROR` lines appear? If not, try `-u 300`, and write in the report where it started to break.
+- [ ] Find one `ERROR` line in the log and read the last line of its `"error"`. Copy it into `REPORT.md`.
+
+> **Что вы, скорее всего, увидите.** `QueuePool limit of size 5 overflow 10 reached, connection timed out`. У SQLAlchemy 15 соединений с базой. Каждый запрос держит соединение, пока считается Argon2. Двести человек ждут свободное соединение, ждут 30 секунд и получают 500. Узкое место не в базе и не в сети: процессор занят хешами, а пока он занят, соединения не освобождаются.
+
+## Part D. More processes (15 min)
+
+- [ ] Stop the server. Start it with 4 processes: `uvicorn app.main:app --port 8000 --workers 4`.
+- [ ] Run D: the same as C, `--csv results/d`.
+- [ ] Compare C and D in `REPORT.md`: requests per second, 95 %, failures.
+
+> **Почему стало лучше.** Python в одном процессе считает хеши на одном ядре. Четыре процесса используют четыре ядра. Но у каждого процесса своя память: свой `login_limiter`, свой `action_limiter`, свой список WebSocket-подключений. С 4 процессами бот получает не 5 попыток входа в минуту, а до 20. Как сделать память общей для всех процессов, разбирает lab 33.
+>
+> **Настоящее лекарство.** Не держать хеш на сервере дольше нужного, а клиенту не входить заново: ваш `Visitor` и refresh-токены из lab 27 как раз для этого.
 
 ## Hand in by Fri 11.12, 23:59
 
-- [ ] `REPORT.md` filled in
+- [ ] `results/` has `a_stats.csv`, `b_stats.csv`, `c_stats.csv`, `d_stats.csv` (and the other files Locust wrote)
+- [ ] `pytest tests/test_15_load.py`: 10 passed
 - [ ] `pytest`: everything passes
-- [ ] Commit, push, open a PR from `docs-logs`, read your own **Files changed**, merge
+- [ ] `REPORT.md` filled in
+- [ ] Commit, push, open a PR from `load`, read your own **Files changed**, merge
