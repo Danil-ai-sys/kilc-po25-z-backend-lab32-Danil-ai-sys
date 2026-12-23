@@ -1,7 +1,7 @@
 # Report, lab 32
 
-**Name:** Sobar Danil
-**Group:** PO 25-Z
+**Name: Sobar Danil**
+**Group: PO 25-Z**
 
 ## PR
 
@@ -11,21 +11,20 @@
 
 Processor and number of cores (Windows: Task Manager, Performance; macOS: About This Mac):
 
-Linux virtual machine, Intel Xeon 2.10 GHz, 1 core, 4 GB RAM. Locust and the server ran on the same machine.
+GitHub Codespaces (Windows), AMD EPYC 7763, 2 cores, 7.8 GB RAM. Locust and the server ran on the same machine.
 
 ## The four runs
 
-From the **Aggregated** row of each run. Runs A and B took 60 s; runs C and D took 90 s, because in 60 s run C finished fewer than 100 requests on 1 core.
+From the **Aggregated** row of each run. Runs A and B took 60 s; runs C and D took 90 s, because in 60 s run C finished fewer than 100 requests.
 
 | Run | Users | Requests/s | 50 % (ms) | 95 % (ms) | Failures |
 |---|---|---|---|---|---|
-| A | Visitor, 50 | 19.6 | 5 | 6200 | 0 of 1175 |
-| B | Forgetful, 50 | 7.6 | 4700 | 11000 | 0 of 462 |
-| C | Forgetful, 200 | 1.6 | 41000 | 76000 | 63 of 138 |
-| D | Forgetful, 200, 4 processes | 6.2 | 16000 | 55000 | 221 of 589 |
+| A | Visitor, 50 | 22.3 | 4 | 3800 | 0 of 1331 |
+| B | Forgetful, 50 | 12.2 | 2900 | 6400 | 0 of 733 |
+| C | Forgetful, 200 | 1.6 | 36000 | 68000 | 65 of 117 |
+| D | Forgetful, 200, 4 processes | 10.3 | 12000 | 29000 | 166 of 992 |
 
-D compared with C: about 3.8 times more requests per second, a lower 95 % (55 s instead of 76 s) and a smaller share of failures (38 % instead of 46 %). This machine has only 1 core, so the gain cannot come from more cores. A likely reason is that 4 processes have 4 connection pools (up to 60 database connections instead of 15).
-
+D compared with C: about 6.6 times more requests per second, a lower 95 % (29 s instead of 68 s) and a smaller share of failures (17 % instead of 56 %). The machine has 2 cores, so 4 processes can compute hashes on both. They also have 4 connection pools (up to 60 database connections instead of 15).
 ## What broke
 
 In run C, at how many users did errors start?
@@ -46,7 +45,7 @@ The processor is busy computing Argon2 hashes for sign-ups and logins. Each of t
 
 In run B, how many times slower was `POST /auth/token` than `GET /users/me` (compare 50 %)?
 
-About 2.3 times (6300 ms and 2700 ms).
+About 2.6 times (3600 ms and 1400 ms).
 
 Why must a phone app keep its token instead of logging in again? One sentence.
 

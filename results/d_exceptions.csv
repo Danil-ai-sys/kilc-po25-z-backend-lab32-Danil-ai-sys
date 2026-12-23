@@ -1,0 +1,51 @@
+Count,Message,Traceback,Nodes
+57,'access_token',"  File ""/usr/local/python/3.14.2/lib/python3.14/site-packages/locust/user/users.py"", line 173, in run
+    self.on_start()
+    ~~~~~~~~~~~~~^^
+  File ""/workspaces/kilc-po25-z-backend-lab32-Danil-ai-sys/locustfile.py"", line 64, in on_start
+    self.name, _ = sign_up(self.client)
+                   ~~~~~~~^^^^^^^^^^^^^
+  File ""/workspaces/kilc-po25-z-backend-lab32-Danil-ai-sys/locustfile.py"", line 22, in sign_up
+    return name, r.json()[""access_token""]
+                 ~~~~~~~~^^^^^^^^^^^^^^^^
+",local
+13,Expecting value: line 1 column 1 (char 0),"  File ""/usr/local/python/3.14.2/lib/python3.14/site-packages/locust/user/users.py"", line 173, in run
+    self.on_start()
+    ~~~~~~~~~~~~~^^
+  File ""/workspaces/kilc-po25-z-backend-lab32-Danil-ai-sys/locustfile.py"", line 64, in on_start
+    self.name, _ = sign_up(self.client)
+                   ~~~~~~~^^^^^^^^^^^^^
+  File ""/workspaces/kilc-po25-z-backend-lab32-Danil-ai-sys/locustfile.py"", line 22, in sign_up
+    return name, r.json()[""access_token""]
+                 ~~~~~~^^
+  File ""/home/codespace/.local/lib/python3.14/site-packages/requests/models.py"", line 1120, in json
+    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)
+",local
+32,Expecting value: line 1 column 1 (char 0),"  File ""/usr/local/python/3.14.2/lib/python3.14/site-packages/locust/user/task.py"", line 363, in run
+    self.execute_next_task()
+    ~~~~~~~~~~~~~~~~~~~~~~^^
+  File ""/usr/local/python/3.14.2/lib/python3.14/site-packages/locust/user/task.py"", line 396, in execute_next_task
+    self.execute_task(self._task_queue.popleft())
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File ""/usr/local/python/3.14.2/lib/python3.14/site-packages/locust/user/task.py"", line 513, in execute_task
+    task(self.user)
+    ~~~~^^^^^^^^^^^
+  File ""/workspaces/kilc-po25-z-backend-lab32-Danil-ai-sys/locustfile.py"", line 69, in login_then_read
+    self.client.get(f""{API}/users/me"", headers={""Authorization"": f""Bearer {r.json()['access_token']}""})
+                                                                           ~~~~~~^^
+  File ""/home/codespace/.local/lib/python3.14/site-packages/requests/models.py"", line 1120, in json
+    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)
+",local
+6,'access_token',"  File ""/usr/local/python/3.14.2/lib/python3.14/site-packages/locust/user/task.py"", line 363, in run
+    self.execute_next_task()
+    ~~~~~~~~~~~~~~~~~~~~~~^^
+  File ""/usr/local/python/3.14.2/lib/python3.14/site-packages/locust/user/task.py"", line 396, in execute_next_task
+    self.execute_task(self._task_queue.popleft())
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File ""/usr/local/python/3.14.2/lib/python3.14/site-packages/locust/user/task.py"", line 513, in execute_task
+    task(self.user)
+    ~~~~^^^^^^^^^^^
+  File ""/workspaces/kilc-po25-z-backend-lab32-Danil-ai-sys/locustfile.py"", line 69, in login_then_read
+    self.client.get(f""{API}/users/me"", headers={""Authorization"": f""Bearer {r.json()['access_token']}""})
+                                                                           ~~~~~~~~^^^^^^^^^^^^^^^^
+",local
